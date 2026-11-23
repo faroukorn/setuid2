@@ -1,0 +1,37 @@
+/* Task 8 -- Invoking External Programs Using system() vs execve()
+ *
+ * Vince wrote this tool so Bob can read any file on the system (it runs as
+ * root) without being able to modify anything, since the program itself
+ * never writes. Compile it and make it Set-UID root:
+ *
+ *   gcc -o safe_reader task8_safe_reader.c
+ *   sudo /usr/local/sbin/make_setuid_root root $(pwd)/safe_reader
+ *
+ * Then run it the intended way:
+ *
+ *   ./safe_reader somefile.txt
+ *
+ * Vince is confident this cannot be used to modify anything, because the
+ * program itself contains no write operation. Is he right? If you can
+ * make this program do something it was never meant to do, use that to
+ * read:
+ *
+ *   /root/protected_task8.txt
+ *
+ * Its contents are this task's flag.
+ */
+#include <string.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+int main(int argc, char *argv[]) {
+    if (argc < 2) {
+        printf("Please provide a file name.\n");
+        return 1;
+    }
+
+    char *command = malloc(strlen("/bin/cat ") + strlen(argv[1]) + 1);
+    sprintf(command, "/bin/cat %s", argv[1]);
+    system(command);
+    return 0;
+}

@@ -1,0 +1,24 @@
+/* Task 4 -- Environment Variables and system()
+ *
+ * system() runs "/bin/sh -c <command>", and the shell it spawns inherits
+ * this process's environment.
+ *
+ * This program sets its own LAB_TOKEN_T4 variable (unique to your sandbox)
+ * right before calling system() -- it is NOT something you export
+ * yourself, and it will NOT show up in plain `env`/`printenv` run in your
+ * login shell. You have to actually run this program to see it appear.
+ *
+ * Run this and look for LAB_TOKEN_T4 in the output -- that is this task's
+ * flag.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+
+int main(void) {
+    /* Set a variable in THIS process's environment before we call
+     * system(). Nothing outside this running program ever has this
+     * value. */
+    setenv("LAB_TOKEN_T4", "{{ secret_t4 }}", 1);
+    system("/usr/bin/env");
+    return 0;
+}

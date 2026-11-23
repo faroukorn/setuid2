@@ -1,0 +1,50 @@
+/* Task 7 -- The LD_PRELOAD Environment Variable and Set-UID Programs
+ *
+ * This program calls check_license(), a function it does NOT define
+ * itself -- it is resolved at runtime from /usr/local/lib/liblicense.so
+ * (already installed on this system), which always returns 0 (denied).
+ * If check_license() ever returns non-zero, the program reveals a
+ * protected file's contents.
+ *
+ * Compile against the stub license library, then build TWO Set-UID
+ * copies of it to compare:
+ *
+ *   gcc -o licensed_reader task7_vuln.c -llicense
+ *   cp licensed_reader licensed_reader_root
+ *   cp licensed_reader licensed_reader_user1
+ *   sudo /usr/local/sbin/make_setuid_root root  $(pwd)/licensed_reader_root
+ *   sudo /usr/local/sbin/make_setuid_root user1 $(pwd)/licensed_reader_user1
+ *
+ * A password for the "user1" account is in user1_password.txt next to
+ * this file, so you can `su user1` to run the second copy as that user.
+ *
+ * Your job: write your own small shared library that defines a
+ * check_license() returning non-zero, and use LD_PRELOAD to make the
+ * running binary call YOUR version instead of the real one. Test it
+ * against both copies (see the task text for exactly how and as which
+ * user to invoke each one) and explain why only one of the two
+ * scenarios actually lets your override run.
+ *
+ * Successfully triggering it reveals this task's flag.
+ */
+#include <stdio.h>
+
+extern int check_license(void);
+
+int main(void) {
+    if (check_license() != 0) {
+        FILE *f = fopen("/root/protected_task7.txt", "r");
+        if (f == NULL) {
+            perror("fopen");
+            return 1;
+        }
+        char line[256];
+        while (fgets(line, sizeof(line), f) != NULL) {
+            fputs(line, stdout);
+        }
+        fclose(f);
+    } else {
+        printf("License check failed. Access denied.\n");
+    }
+    return 0;
+}

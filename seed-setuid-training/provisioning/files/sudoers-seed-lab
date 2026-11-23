@@ -1,0 +1,6 @@
+# Students get exactly one privileged capability: turning a binary they
+# compiled under /home/seed/lab into a root-owned Set-UID program, via the
+# wrapper script (see make_setuid_root). No blanket sudo is granted -- see
+# that script's header comment for why.
+seed ALL=(root) NOPASSWD: /usr/local/sbin/make_setuid_root
+Defaults!/usr/local/sbin/make_setuid_root !requiretty

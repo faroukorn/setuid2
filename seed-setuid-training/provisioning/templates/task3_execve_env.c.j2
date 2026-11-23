@@ -1,0 +1,50 @@
+/* Task 3 -- Environment Variables and execve()
+ *
+ * Runs /usr/bin/env via execve(). Compare the two modes:
+ *
+ *   ./execenv no-envp   -> execve(..., NULL)        (envp explicitly NULL)
+ *   ./execenv with-envp -> execve(..., environ)     (envp explicitly passed)
+ *
+ * This program sets its own LAB_TOKEN_T3 variable (unique to your sandbox)
+ * right before it execve()'s -- it is NOT something you export yourself,
+ * and it will NOT show up in plain `env`/`printenv` run in your login
+ * shell. You have to actually run this program to see which mode reveals
+ * it.
+ *
+ * Watch for LAB_TOKEN_T3 in the output of each mode and note which mode
+ * actually shows it -- that explains how a new program really gets its
+ * environment.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+extern char **environ;
+
+int main(int argc, char *argv[]) {
+    if (argc != 2) {
+        fprintf(stderr, "usage: %s [no-envp|with-envp]\n", argv[0]);
+        return 1;
+    }
+
+    /* Set a variable in THIS process's environment before we execve().
+     * Nothing outside this running program ever has this value. */
+    setenv("LAB_TOKEN_T3", "{{ secret_t3 }}", 1);
+
+    char *target_argv[2];
+    target_argv[0] = "/usr/bin/env";
+    target_argv[1] = NULL;
+
+    if (strcmp(argv[1], "no-envp") == 0) {
+        execve("/usr/bin/env", target_argv, NULL);
+    } else if (strcmp(argv[1], "with-envp") == 0) {
+        execve("/usr/bin/env", target_argv, environ);
+    } else {
+        fprintf(stderr, "usage: %s [no-envp|with-envp]\n", argv[0]);
+        return 1;
+    }
+
+    perror("execve");
+    return 1;
+}

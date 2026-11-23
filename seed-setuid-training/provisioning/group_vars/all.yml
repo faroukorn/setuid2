@@ -1,0 +1,24 @@
+# Local-testing fallback values ONLY.
+#
+# On the real CyberRangeCZ Platform, the values generated from
+# variables.yml (secret_t1 ... secret_t9, labuser_password) are injected
+# automatically into the Ansible run for each sandbox -- that is the whole
+# point of APG variables (see variables.yml's header comment). You should
+# NOT need to edit this file for a real training run.
+#
+# These defaults exist only so you (the training author) can run
+# `ansible-playbook provisioning/playbook.yml` against a throwaway VM
+# while developing/testing the lab, without the platform's variable
+# injection. If you test locally, every "student" will get the SAME
+# values below, which defeats the anti-cheating design -- do not deploy
+# a pool using these defaults.
+secret_t1: "DEV-ONLY-TOKEN-1"
+secret_t2: "DEV-ONLY-TOKEN-2"
+secret_t3: "DEV-ONLY-TOKEN-3"
+secret_t4: "DEV-ONLY-TOKEN-4"
+secret_t5: "DEV-ONLY-TOKEN-5"
+secret_t6: "DEV-ONLY-TOKEN-6"
+secret_t7: "DEV-ONLY-TOKEN-7"
+secret_t8: "DEV-ONLY-TOKEN-8"
+secret_t9: "DEV-ONLY-TOKEN-9"
+labuser_password: "DevOnlyPassw0rd"

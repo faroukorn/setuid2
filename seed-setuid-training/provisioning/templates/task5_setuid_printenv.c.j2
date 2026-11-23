@@ -1,0 +1,44 @@
+/* Task 5 -- Environment Variables and Set-UID Programs
+ *
+ * Prints every environment variable the process currently has, then
+ * checks whether it is actually running with root's effective privilege.
+ *
+ * Compile this, then turn it into a Set-UID root program with:
+ *
+ *   gcc -o setuid_printenv task5_setuid_printenv.c
+ *   sudo /usr/local/sbin/make_setuid_root root $(pwd)/setuid_printenv
+ *
+ * Before running it, export a few variables in your own shell (PATH and
+ * LD_LIBRARY_PATH already exist; also export one of your own choosing,
+ * e.g. ANY_NAME=hello) and see which of them survive into the Set-UID
+ * child's environment -- notice that EVERY one of them does, even though
+ * the process is now running as root. That is the point of this task:
+ * a Set-UID program's privilege changes, but its environment still comes
+ * entirely from whoever invoked it.
+ *
+ * This task's flag only prints once the program is actually running with
+ * an effective UID of 0 -- i.e. once you have correctly made it Set-UID
+ * root and it is actually taking effect. Running it before that step (or
+ * on a copy that isn't Set-UID) will not show it.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+
+extern char **environ;
+
+int main(void) {
+    int i = 0;
+    while (environ[i] != NULL) {
+        printf("%s\n", environ[i]);
+        i++;
+    }
+
+    if (geteuid() == 0) {
+        printf("LAB_TOKEN_T5=%s\n", "{{ secret_t5 }}");
+    } else {
+        printf("(effective UID is %d, not 0 -- this is not yet running "
+               "as a Set-UID root program, so no flag here)\n", (int) geteuid());
+    }
+    return 0;
+}

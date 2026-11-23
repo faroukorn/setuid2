@@ -1,0 +1,72 @@
+#!/bin/bash
+# make_setuid_root <owner> <path>
+#
+# Narrow, auditable replacement for "sudo chown <owner> foo && sudo chmod
+# 4755 foo".
+#
+# Students on this sandbox do NOT get general sudo rights (unlike the stock
+# SEED VM) because several tasks are graded by exploiting a Set-UID binary
+# to read a file the student cannot otherwise read. If students had
+# ordinary sudo, they could just `sudo cat` the flag file and skip the
+# exploit entirely. This script is the one privileged operation they are
+# allowed to run unattended (via a NOPASSWD sudoers entry), and it only
+# performs the operation the lab legitimately asks them to do: make a
+# binary they compiled, under their own lab directory, owned by root (or,
+# for Task 7, by the "user1" account) and Set-UID.
+#
+# It intentionally refuses:
+#   - any owner other than root or user1
+#   - paths outside /home/seed/lab
+#   - symlinks (to stop a symlink pointing at a file outside the lab tree)
+#   - anything that is not a regular, student-owned file
+
+set -euo pipefail
+
+LAB_ROOT="/home/seed/lab"
+
+if [ "$#" -ne 2 ]; then
+    echo "usage: make_setuid_root <root|user1> <path-under-${LAB_ROOT}>" >&2
+    exit 1
+fi
+
+owner_requested="$1"
+target="$2"
+
+case "$owner_requested" in
+    root|user1) ;;
+    *)
+        echo "refusing: owner must be 'root' or 'user1'" >&2
+        exit 1
+        ;;
+esac
+
+if [ -L "$target" ]; then
+    echo "refusing: symlinks are not allowed" >&2
+    exit 1
+fi
+
+if [ ! -f "$target" ]; then
+    echo "refusing: not a regular file" >&2
+    exit 1
+fi
+
+real_path="$(realpath -e -- "$target")"
+real_lab_root="$(realpath -e -- "$LAB_ROOT")"
+
+case "$real_path" in
+    "$real_lab_root"/*) ;;
+    *)
+        echo "refusing: path must be under ${LAB_ROOT}" >&2
+        exit 1
+        ;;
+esac
+
+current_owner="$(stat -c '%U' "$real_path")"
+if [ "$current_owner" != "seed" ]; then
+    echo "refusing: file must currently be owned by seed" >&2
+    exit 1
+fi
+
+chown "${owner_requested}:${owner_requested}" -- "$real_path"
+chmod 4755 -- "$real_path"
+echo "ok: $real_path is now owned by $owner_requested and Set-UID"

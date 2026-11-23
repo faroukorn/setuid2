@@ -1,0 +1,279 @@
+---
+# Sandbox Provisioning for "Environment Variables and Set-UID Programs"
+#
+# Assumptions you should verify against your actual SEED image (adjust if
+# different):
+#   - the image ships a default, already-existing user named "seed" with
+#     home directory /home/seed and GECOS user "seed" in group "seed"
+#   - that user already has a working, non-root login shell
+#   - the image is Debian/Ubuntu-based (uses apt, useradd, /etc/sudoers.d)
+#
+# This playbook does NOT grant the student general sudo. See
+# files/make_setuid_root's header comment for why: several flags are only
+# reachable by actually exploiting a Set-UID program, and blanket sudo
+# would let a student bypass that with `sudo cat`.
+
+- hosts: seed
+  become: true
+  vars:
+    lab_root: /home/seed/lab
+
+  tasks:
+    - name: Install build tools
+      apt:
+        name:
+          - build-essential
+          - gcc
+        state: present
+        update_cache: true
+
+    - name: Create unprivileged "user1" account (used only in Task 7)
+      user:
+        name: user1
+        password: "{{ labuser_password | password_hash('sha512') }}"
+        shell: /bin/bash
+        create_home: true
+
+    - name: Create per-task lab directories owned by seed
+      file:
+        path: "{{ lab_root }}/{{ item }}"
+        state: directory
+        owner: seed
+        group: seed
+        mode: "0755"
+      loop:
+        - task1
+        - task2
+        - task3
+        - task4
+        - task5
+        - task6
+        - task7
+        - task8
+        - task9
+
+    # ---- Task 1: preset environment variables -------------------------
+    - name: Deploy preset environment variables (Tasks 1-5)
+      template:
+        src: training-env.sh.j2
+        dest: /etc/profile.d/99-training-env.sh
+        owner: root
+        group: root
+        mode: "0644"
+
+    # ---- Task 2/3/4/5: source files the student compiles themselves ---
+    - name: Deploy Task 2 source (fork + environment inheritance)
+      template:
+        src: task2_fork_env.c.j2
+        dest: "{{ lab_root }}/task2/task2_fork_env.c"
+        owner: seed
+        group: seed
+        mode: "0644"
+
+    - name: Deploy Task 3 source (execve envp)
+      template:
+        src: task3_execve_env.c.j2
+        dest: "{{ lab_root }}/task3/task3_execve_env.c"
+        owner: seed
+        group: seed
+        mode: "0644"
+
+    - name: Deploy Task 4 source (system())
+      template:
+        src: task4_system_env.c.j2
+        dest: "{{ lab_root }}/task4/task4_system_env.c"
+        owner: seed
+        group: seed
+        mode: "0644"
+
+    - name: Deploy Task 5 source (Set-UID printenv)
+      template:
+        src: task5_setuid_printenv.c.j2
+        dest: "{{ lab_root }}/task5/task5_setuid_printenv.c"
+        owner: seed
+        group: seed
+        mode: "0644"
+
+    # ---- Task 6: vulnerable "ls" source + protected flag file ---------
+    - name: Deploy Task 6 source (PATH-hijackable Set-UID program)
+      template:
+        src: task6_vulnerable_ls.c.j2
+        dest: "{{ lab_root }}/task6/task6_vulnerable_ls.c"
+        owner: seed
+        group: seed
+        mode: "0644"
+
+    - name: Deploy Task 6 protected flag file
+      template:
+        src: protected_task6.txt.j2
+        dest: /root/protected_task6.txt
+        owner: root
+        group: root
+        mode: "0600"
+
+    # ---- Task 7: LD_PRELOAD vulnerable program + stub license lib -----
+    - name: Deploy benign stub license library source
+      copy:
+        src: task7_liblicense.c
+        dest: /tmp/task7_liblicense.c
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Build and install the stub license shared library
+      command: >
+        gcc -fPIC -shared -o /usr/local/lib/liblicense.so /tmp/task7_liblicense.c
+      args:
+        creates: /usr/local/lib/liblicense.so
+
+    - name: Also provide the static header declaration for convenience
+      copy:
+        content: |
+          #ifndef LICENSE_H
+          #define LICENSE_H
+          extern int check_license(void);
+          #endif
+        dest: /usr/local/include/license.h
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Refresh the dynamic linker cache
+      command: ldconfig
+
+    - name: Deploy Task 7 source (LD_PRELOAD target program)
+      template:
+        src: task7_vuln.c.j2
+        dest: "{{ lab_root }}/task7/task7_vuln.c"
+        owner: seed
+        group: seed
+        mode: "0644"
+
+    - name: Deploy Task 7 protected flag file
+      template:
+        src: protected_task7.txt.j2
+        dest: /root/protected_task7.txt
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Record user1's password for students to use in Task 7
+      template:
+        src: user1_password.txt.j2
+        dest: "{{ lab_root }}/task7/user1_password.txt"
+        owner: seed
+        group: seed
+        mode: "0644"
+
+    # ---- Task 8: Bob/Vince system() vs execve() scenario --------------
+    - name: Deploy Task 8 source (shell-injectable Set-UID reader)
+      template:
+        src: task8_safe_reader.c.j2
+        dest: "{{ lab_root }}/task8/task8_safe_reader.c"
+        owner: seed
+        group: seed
+        mode: "0644"
+
+    - name: Deploy Task 8 protected flag file
+      template:
+        src: protected_task8.txt.j2
+        dest: /root/protected_task8.txt
+        owner: root
+        group: root
+        mode: "0600"
+
+    # ---- Task 9: capability leaking ------------------------------------
+    - name: Deploy Task 9 source (capability leaking)
+      template:
+        src: task9_capleak.c.j2
+        dest: "{{ lab_root }}/task9/task9_capleak.c"
+        owner: seed
+        group: seed
+        mode: "0644"
+
+    - name: Create /var/lib/task9 directory
+      file:
+        path: /var/lib/task9
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Seed the world-readable, root-writable-only protected file
+      copy:
+        src: task9_protected_seed.txt
+        dest: /var/lib/task9/protected.txt
+        owner: root
+        group: root
+        mode: "0644"
+        force: false # don't overwrite if a student run already appended to it
+
+    - name: Deploy Task 9's root-only secret (read only while still root)
+      template:
+        src: task9_secret.txt.j2
+        dest: /root/.task9_secret
+        owner: root
+        group: root
+        mode: "0600"
+
+    # ---- Remove the stock SEED VM's blanket sudo for "seed" ------------
+    # Official SEED Labs VMs normally give the "seed" account full,
+    # passwordless sudo (fine for self-study, fatal for a graded CTF: a
+    # student could just `sudo cat` every flag file). Find any such
+    # blanket grant and disable it. This searches the common locations;
+    # if your image grants it a different way (e.g. seed is a member of
+    # a wheel/admin group with NOPASSWD in the group's own sudoers
+    # entry), you must additionally remove seed from that group, or
+    # adjust that group's sudoers entry, by hand after first provisioning
+    # run -- check with `sudo -l -U seed` as root once the sandbox is up.
+    - name: Find sudoers.d files granting seed/ALL unrestricted sudo
+      shell: >
+        grep -rlE '^\s*(seed|%seed)\s+ALL\s*=\s*\(ALL(:ALL)?\)\s*NOPASSWD:\s*ALL' /etc/sudoers.d/ || true
+      register: blanket_sudo_files
+      changed_when: false
+
+    - name: Disable each blanket sudo file found (renamed, not deleted)
+      command: mv "{{ item }}" "{{ item }}.disabled-by-ctf-provisioning"
+      loop: "{{ blanket_sudo_files.stdout_lines }}"
+      when: blanket_sudo_files.stdout_lines | length > 0
+
+    - name: Warn loudly if /etc/sudoers itself also needs manual review
+      debug:
+        msg: >-
+          Also manually check /etc/sudoers and `sudo -l -U seed` on a
+          provisioned sandbox before releasing this training to students,
+          in case the base image grants sudo some other way (group
+          membership, a different username, etc).
+
+    # ---- Restricted privilege-escalation helper ------------------------
+    - name: Install the scoped make_setuid_root wrapper
+      copy:
+        src: make_setuid_root
+        dest: /usr/local/sbin/make_setuid_root
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Grant the "seed" user NOPASSWD sudo on only that wrapper
+      copy:
+        src: sudoers-seed-lab
+        dest: /etc/sudoers.d/90-seed-lab
+        owner: root
+        group: root
+        mode: "0440"
+        validate: "visudo -cf %s"
+
+    - name: Make sure the seed account has no other sudo group membership
+      user:
+        name: seed
+        groups: seed
+        append: false
+      when: false
+      # Left disabled by default: uncomment and verify the "seed" group
+      # name/primary group on your image before enabling this, since
+      # setting `groups` wrongly can lock the account out of needed
+      # groups (e.g. the group that owns /dev/tty for console access).
+      # The important control is the sudoers file above and the lack of
+      # any other NOPASSWD/ALL entry for seed -- double check your base
+      # image does not already ship one (stock SEED VMs typically do, for
+      # self-study use, and you must remove it for a graded CTF).

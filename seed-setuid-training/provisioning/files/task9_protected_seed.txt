@@ -1,0 +1,2 @@
+This file is owned by root and is only writable by root (mode 0644).
+Nothing should be able to append to it without root privilege.

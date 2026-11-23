@@ -1,0 +1,49 @@
+# APG (Automated Pool Generation) variables
+# ------------------------------------------------------------------
+# One value per variable is generated automatically for EVERY sandbox
+# in the pool. Because each student gets their own sandbox, every
+# student gets different secret tokens -> different flags -> answers
+# cannot be copied between students even though the steps are
+# identical. These names are referenced from training.json via
+# "answer_variable_name" (with "variant_answers": true) and from the
+# Ansible playbook via {{ secret_tXX }} template variables.
+
+secret_t1:
+  type: password
+  length: 10
+
+secret_t2:
+  type: password
+  length: 10
+
+secret_t3:
+  type: password
+  length: 10
+
+secret_t4:
+  type: password
+  length: 10
+
+secret_t5:
+  type: password
+  length: 10
+
+secret_t6:
+  type: password
+  length: 12
+
+secret_t7:
+  type: password
+  length: 12
+
+secret_t8:
+  type: password
+  length: 12
+
+secret_t9:
+  type: password
+  length: 14
+
+labuser_password:
+  type: password
+  length: 12

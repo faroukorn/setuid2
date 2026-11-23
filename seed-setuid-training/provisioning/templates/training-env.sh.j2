@@ -1,0 +1,13 @@
+#!/bin/sh
+# Preset environment variable used by Task 1 ONLY.
+#
+# Tasks 2-5 used to also get a preset variable here (LAB_TOKEN_T2..T5).
+# That was a bug: because it was exported at LOGIN for every shell, a
+# plain `env`/`printenv` immediately showed all four flags at once,
+# before the student opened a single task. Those tasks now set their own
+# token internally, inside the given program itself (see
+# task2_fork_env.c.j2, task3_execve_env.c.j2, task4_system_env.c.j2,
+# task5_setuid_printenv.c.j2) -- the student has to actually compile and
+# run that task's program to see its flag. Do not add any more
+# LAB_TOKEN_T* exports here.
+export TRAINING_ID="{{ secret_t1 }}"

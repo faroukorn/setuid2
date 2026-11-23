@@ -1,0 +1,24 @@
+/* Task 6 -- The PATH Environment Variable and Set-UID Programs
+ *
+ * This represents a (badly written) admin tool that is supposed to list
+ * the current directory. It calls "ls" by its bare name instead of the
+ * absolute path "/bin/ls", so the shell it spawns resolves "ls" by
+ * searching PATH. Compile it, then make it Set-UID root:
+ *
+ *   gcc -o vulnerable_ls task6_vulnerable_ls.c
+ *   sudo /usr/local/sbin/make_setuid_root root $(pwd)/vulnerable_ls
+ *
+ * Then figure out how to make this program run code of your choosing
+ * with root privileges instead of /bin/ls, and use that to read:
+ *
+ *   /root/protected_task6.txt
+ *
+ * which your own account cannot read directly. Its contents are this
+ * task's flag.
+ */
+#include <stdlib.h>
+
+int main(void) {
+    system("ls");
+    return 0;
+}

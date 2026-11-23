@@ -1,0 +1,334 @@
+{
+  "title": "Environment Variables and Set-UID Programs",
+  "description": "Hands-on companion to the SEED Labs \"Environment Variable and Set-UID Program Lab\": fork/execve/system() environment inheritance, and three classic Set-UID vulnerability classes (PATH hijacking, LD_PRELOAD interposition, shell-metacharacter injection via system()), plus capability leaking after a privilege drop.",
+  "prerequisites": [],
+  "outcomes": [
+    "You will understand how environment variables propagate across fork(), execve() and system(), and why that matters for privileged (Set-UID) programs.",
+    "You will be able to exploit a PATH-based, an LD_PRELOAD-based and a shell-injection-based Set-UID vulnerability.",
+    "You will understand what capability leaking is and why dropping privilege with setuid() is not, by itself, enough to make a process safe."
+  ],
+  "state": "UNRELEASED",
+  "show_stepper_bar": true,
+  "levels": [
+    {
+      "title": "Introduction",
+      "level_type": "INFO_LEVEL",
+      "order": 0,
+      "estimated_duration": 0,
+      "minimal_possible_solve_time": null,
+      "content": "# Environment Variables and Set-UID Programs\n\n## Please read before starting\n\n* This training is graded out of **20 points**. Each level lists its own point value.\n* Every hint you reveal costs points, deducted from this level's share of the 20 -- the exact cost is shown next to each hint before you open it.\n* **The flags are different for every student.** They are generated specifically for your sandbox, so an answer copied from someone else will not be accepted. Complete the steps yourself in your own sandbox.\n* You will need your own write-up (with terminal output/screenshots and an explanation of *why* each result happens, not just *that* it happens) for the graded lab report -- this training is the hands-on companion to that report, not a replacement for it.\n* This training is for educational use only, inside your own assigned sandbox.\n\n## What you'll do\n\nYou will work entirely on one machine (`seed`), which already has the SEED Labs toolchain installed. Across nine levels you will:\n\n1. Learn how environment variables are set, inherited across `fork()`, and passed on (or not) by `execve()` and `system()`.\n2. See how those same rules apply -- dangerously -- to Set-UID programs.\n3. Exploit three classic Set-UID bugs yourself: a `PATH` hijack, an `LD_PRELOAD` interposition, and a shell-metacharacter injection through `system()`.\n4. Observe capability leaking after a privilege drop.\n\nGood luck."
+    },
+    {
+      "title": "Get Access",
+      "level_type": "ACCESS_LEVEL",
+      "order": 1,
+      "estimated_duration": 0,
+      "minimal_possible_solve_time": null,
+      "passkey": "start",
+      "cloud_content": "Access your sandbox, then submit **`start`** as the answer.\n\n### Sandbox access\n1. In the topology overview on the right, right-click on **`seed`** and choose **Open GUI**, or connect over SSH as the `seed` user (see the [documentation](https://docs.platform.cyberrange.cz/user-guide-advanced/sandboxes/sandbox-access/#user-access) for details).\n2. All lab files for Levels 2-9 are pre-created under `~/lab/task<N>/` on this machine.",
+      "local_content": "This sandbox has not been tested for use with a local sandbox."
+    },
+    {
+      "title": "Task 1 - Manipulating Environment Variables",
+      "level_type": "TRAINING_LEVEL",
+      "order": 2,
+      "estimated_duration": 5,
+      "minimal_possible_solve_time": null,
+      "answer": null,
+      "answer_variable_name": "secret_t1",
+      "content": "Environment variables are dynamic named values that affect how running processes behave. Get comfortable printing and setting them before anything else.\n\n* `printenv` or `env` print the current environment; `printenv <NAME>` prints a single variable.\n* `export NAME=value` and `unset NAME` are **Bash built-ins** (not separate programs -- you won't find them with `which`).\n\nA variable named `TRAINING_ID` has already been exported for you system-wide.\n\n**Flag:** the value of `TRAINING_ID`.",
+      "solution": "```\nseed@seed:~$ printenv TRAINING_ID\n```\n`TRAINING_ID` is exported for every login shell via `/etc/profile.d/99-training-env.sh`. Log out and back in (or `source` that file) if you don't see it.",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "Which command prints a single variable?",
+          "content": "`printenv <NAME>` prints just that one variable. You can also `env | grep TRAINING_ID`.",
+          "hint_penalty": 0.5,
+          "order": 0
+        }
+      ],
+      "incorrect_answer_limit": 15,
+      "attachments": [],
+      "max_score": 1,
+      "variant_answers": true,
+      "reference_solution": [],
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    },
+    {
+      "title": "Task 2 - Passing Environment Variables from Parent to Child",
+      "level_type": "TRAINING_LEVEL",
+      "order": 3,
+      "estimated_duration": 10,
+      "minimal_possible_solve_time": null,
+      "answer": null,
+      "answer_variable_name": "secret_t2",
+      "content": "`fork()` duplicates the calling process. Does the child inherit the parent's environment variables, or not?\n\nThe source is at `~/lab/task2/task2_fork_env.c` and is heavily commented -- read it, then:\n\n```\ngcc -o envcopy task2_fork_env.c\n./envcopy child  > child.out\n./envcopy parent > parent.out\ndiff child.out parent.out\n```\n\nThis program sets its own `LAB_TOKEN_T2` variable, unique to your sandbox, right before it forks -- it is **not** something exported in your shell, and a plain `env`/`printenv` will not show it. You have to compile and run this exact program to see where it ends up.\n\n**Flag:** the value of `LAB_TOKEN_T2`.",
+      "solution": "```\nseed@seed:~/lab/task2$ gcc -o envcopy task2_fork_env.c\nseed@seed:~/lab/task2$ ./envcopy child | grep LAB_TOKEN_T2\n```\nBoth the `child` and `parent` runs show `LAB_TOKEN_T2`: `fork()` gives the child a full copy of the parent's environment (among other things), so nothing special needs to happen for environment variables to survive a `fork()`.",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "How do I run it for each case?",
+          "content": "`./envcopy child` makes the child print; `./envcopy parent` makes the parent print. Compile once, run it both ways.",
+          "hint_penalty": 0.5,
+          "order": 0
+        },
+        {
+          "title": "Where is the flag?",
+          "content": "The program itself sets `LAB_TOKEN_T2` right before it forks -- it is not already in your shell's environment. Read the `.c` file, then compile and run it; the value will appear in the program's own output.",
+          "hint_penalty": 1,
+          "order": 1
+        }
+      ],
+      "incorrect_answer_limit": 15,
+      "attachments": [],
+      "max_score": 2,
+      "variant_answers": true,
+      "reference_solution": [],
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    },
+    {
+      "title": "Task 3 - Environment Variables and execve()",
+      "level_type": "TRAINING_LEVEL",
+      "order": 4,
+      "estimated_duration": 10,
+      "minimal_possible_solve_time": null,
+      "answer": null,
+      "answer_variable_name": "secret_t3",
+      "content": "`execve()` replaces the current process image; it never returns. Unlike `fork()`, nothing is \"inherited\" automatically -- `execve()` takes an explicit `envp` argument.\n\nSource: `~/lab/task3/task3_execve_env.c`. It sets its own `LAB_TOKEN_T3` variable, unique to your sandbox, then runs `/usr/bin/env` two ways:\n\n```\ngcc -o execenv task3_execve_env.c\n./execenv no-envp\n./execenv with-envp\n```\n\nThis token is **not** exported in your shell -- a plain `env`/`printenv` will not show it. You have to run this program to see which mode reveals it.\n\n**Flag:** the value of `LAB_TOKEN_T3`, from whichever mode actually prints it.",
+      "solution": "`./execenv no-envp` calls `execve(path, argv, NULL)`: the new program gets an **empty** environment, so `LAB_TOKEN_T3` does not appear. `./execenv with-envp` calls `execve(path, argv, environ)`: the new program's environment is exactly whatever was passed as `envp`, so `LAB_TOKEN_T3` shows up there. Conclusion: a new program's environment is whatever the caller explicitly hands it -- nothing is automatic.",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "Which mode should show the flag?",
+          "content": "Only the mode that passes `environ` as the third argument to `execve()` can show any of the calling process's variables.",
+          "hint_penalty": 0.5,
+          "order": 0
+        },
+        {
+          "title": "I ran with-envp and see nothing",
+          "content": "The token is set inside the program itself, right before the `execve()` calls -- it is not in your shell's environment at all, so checking `echo $LAB_TOKEN_T3` won't help. Just run `./execenv with-envp` and read its output.",
+          "hint_penalty": 1,
+          "order": 1
+        }
+      ],
+      "incorrect_answer_limit": 15,
+      "attachments": [],
+      "max_score": 2,
+      "variant_answers": true,
+      "reference_solution": [],
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    },
+    {
+      "title": "Task 4 - Environment Variables and system()",
+      "level_type": "TRAINING_LEVEL",
+      "order": 5,
+      "estimated_duration": 5,
+      "minimal_possible_solve_time": null,
+      "answer": null,
+      "answer_variable_name": "secret_t4",
+      "content": "`system(cmd)` is implemented as `execl(\"/bin/sh\", \"sh\", \"-c\", cmd, NULL)` internally: it always goes through a shell, which is passed the current environment.\n\n`~/lab/task4/task4_system_env.c` sets its own `LAB_TOKEN_T4` variable, unique to your sandbox, right before calling `system()` -- it is **not** exported in your shell, so a plain `env`/`printenv` will not show it.\n\n```\ngcc -o sysenv task4_system_env.c\n./sysenv\n```\n\n**Flag:** the value of `LAB_TOKEN_T4` in the output.",
+      "solution": "```\nseed@seed:~/lab/task4$ ./sysenv | grep LAB_TOKEN_T4\n```\n`system()` hands the current environment to `/bin/sh`, which then hands it on to whatever command it runs -- here, `/usr/bin/env`.",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "What does system() actually run?",
+          "content": "It spawns `/bin/sh -c \"<your command>\"`. That shell process inherits the caller's environment just like any child does -- including the variable this program just set for itself.",
+          "hint_penalty": 0.5,
+          "order": 0
+        }
+      ],
+      "incorrect_answer_limit": 15,
+      "attachments": [],
+      "max_score": 1,
+      "variant_answers": true,
+      "reference_solution": [],
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    },
+    {
+      "title": "Task 5 - Environment Variables and Set-UID Programs",
+      "level_type": "TRAINING_LEVEL",
+      "order": 6,
+      "estimated_duration": 10,
+      "minimal_possible_solve_time": null,
+      "answer": null,
+      "answer_variable_name": "secret_t5",
+      "content": "Set-UID lets a program run with its **owner's** privileges instead of the invoking user's. That's powerful -- and risky, because the *user* still controls the environment the Set-UID program starts with.\n\n1. Read and compile `~/lab/task5/task5_setuid_printenv.c`.\n2. Run it as yourself, unmodified -- notice it refuses to show you anything, because its effective UID is not 0 yet.\n3. Make it Set-UID root:\n```\ngcc -o setuid_printenv task5_setuid_printenv.c\nsudo /usr/local/sbin/make_setuid_root root $(pwd)/setuid_printenv\n```\n4. In your shell, export `PATH`, `LD_LIBRARY_PATH` (both already exist, just re-export them) and a variable of your own choosing, e.g. `export ANY_NAME=hello`.\n5. Run `./setuid_printenv` again and check which of your shell's variables made it into the Set-UID child's environment.\n\nThis task's flag only appears once the program is genuinely running with effective UID 0 -- i.e. once step 3 actually took effect.\n\n**Flag:** the value of `LAB_TOKEN_T5`, printed by the Set-UID program.",
+      "solution": "A Set-UID program's child process is still started by the *user's* shell via `fork()`+`exec()`, so it inherits **every** environment variable the user had set -- `PATH`, `LD_LIBRARY_PATH`, `ANY_NAME`, all of it -- even though the process is now running with root's privileges. The program only prints its own embedded `LAB_TOKEN_T5` once `geteuid() == 0`, which only happens once you've actually completed the Set-UID step correctly. A privileged program that trusts the caller's environment without sanitizing it is exactly the bug the next few levels exploit.",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "My own account can't chown to root",
+          "content": "Use the provided wrapper instead of plain `sudo chown`: `sudo /usr/local/sbin/make_setuid_root root <path>`. This sandbox intentionally does not grant general sudo.",
+          "hint_penalty": 0.5,
+          "order": 0
+        },
+        {
+          "title": "Nothing shows up",
+          "content": "Two separate things have to be true: (1) the binary must actually be owned by root and have the Set-UID bit set -- check with `ls -l setuid_printenv` (you should see `rwsr-xr-x` and owner `root`); (2) the variables you export must be in the SAME shell you run it from.",
+          "hint_penalty": 1,
+          "order": 1
+        }
+      ],
+      "incorrect_answer_limit": 15,
+      "attachments": [],
+      "max_score": 2,
+      "variant_answers": true,
+      "reference_solution": [],
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    },
+    {
+      "title": "Task 6 - The PATH Environment Variable and Set-UID Programs",
+      "level_type": "TRAINING_LEVEL",
+      "order": 7,
+      "estimated_duration": 20,
+      "minimal_possible_solve_time": null,
+      "answer": null,
+      "answer_variable_name": "secret_t6",
+      "content": "Calling `system()` inside a Set-UID program is dangerous because the shell it spawns is itself influenced by environment variables such as `PATH` -- and those come from the invoking (possibly malicious) user.\n\n`~/lab/task6/task6_vulnerable_ls.c` is supposed to just list the current directory, but it calls the bare command `ls` instead of the absolute path `/bin/ls`.\n\n```\ngcc -o vulnerable_ls task6_vulnerable_ls.c\nsudo /usr/local/sbin/make_setuid_root root $(pwd)/vulnerable_ls\n```\n\nCan you make this program run code of your choosing, with root privileges, instead of `/bin/ls`? Use that to read `/root/protected_task6.txt`, which your own account cannot read directly.\n\n> **Note:** on some shells, a hardened `/bin/sh` refuses to keep elevated privileges when it detects it is running inside a Set-UID process and drops them immediately. If your shell script doesn't seem to get root, check what `/bin/sh` is symlinked to and what that shell's Set-UID behavior is -- you may need a different shell for your malicious script's shebang, or to link `/bin/sh` elsewhere (ask your instructor if you don't have permission to do that on this image).\n\n**Flag:** the contents of `/root/protected_task6.txt`.",
+      "solution": "```\nseed@seed:~/lab/task6$ cat > /tmp/ls << 'EOF'\n#!/bin/sh\ncat /root/protected_task6.txt\nEOF\nchmod +x /tmp/ls\nexport PATH=/tmp:$PATH\n./vulnerable_ls\n```\n`system(\"ls\")` runs `/bin/sh -c \"ls\"`. The shell resolves the bare name `ls` by searching `PATH` -- which the attacker controls -- so prepending a directory containing a malicious `ls` script makes the Set-UID root process execute that script with root privileges, and it can read anything, including `/root/protected_task6.txt`.",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "Where should the malicious binary go?",
+          "content": "Anywhere you can write to, e.g. `/tmp`. Create an executable file literally named `ls` there.",
+          "hint_penalty": 0.5,
+          "order": 0
+        },
+        {
+          "title": "How does the program find \"ls\" at all?",
+          "content": "Through `PATH`. Prepend your directory to `PATH` *before* running the vulnerable program, in the same shell.",
+          "hint_penalty": 1,
+          "order": 1
+        },
+        {
+          "title": "My script runs but isn't root",
+          "content": "Check which shell your script actually used and whether that shell drops privileges when it detects a Set-UID context -- see the note in the task text.",
+          "hint_penalty": 2,
+          "order": 2
+        }
+      ],
+      "incorrect_answer_limit": 15,
+      "attachments": [],
+      "max_score": 4,
+      "variant_answers": true,
+      "reference_solution": [],
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    },
+    {
+      "title": "Task 7 - The LD_PRELOAD Environment Variable and Set-UID Programs",
+      "level_type": "TRAINING_LEVEL",
+      "order": 8,
+      "estimated_duration": 25,
+      "minimal_possible_solve_time": null,
+      "answer": null,
+      "answer_variable_name": "secret_t7",
+      "content": "`LD_PRELOAD` tells the dynamic linker to load an extra shared library before all others, letting its symbols override symbols of the same name elsewhere -- including in libc.\n\n`~/lab/task7/task7_vuln.c` calls `check_license()`, which it gets from `/usr/local/lib/liblicense.so` (already installed, always returns 0/denied). If `check_license()` ever returns non-zero, the program reveals a protected file.\n\n**Step 1 -- build two Set-UID copies to compare:**\n```\ngcc -o licensed_reader task7_vuln.c -llicense\ncp licensed_reader licensed_reader_root\ncp licensed_reader licensed_reader_user1\nsudo /usr/local/sbin/make_setuid_root root  $(pwd)/licensed_reader_root\nsudo /usr/local/sbin/make_setuid_root user1 $(pwd)/licensed_reader_user1\n```\n(`user1`'s password is in `user1_password.txt` in this directory -- you'll need it to `su user1`.)\n\n**Step 2 -- write your own tiny shared library** that defines `check_license()` returning a non-zero value, and compile it (`gcc -fPIC -shared -o evil.so evil.c`).\n\n**Step 3 -- test `LD_PRELOAD=./evil.so` against both copies:**\n* run `licensed_reader_root` as yourself (`seed`)\n* run `licensed_reader_user1` as yourself (`seed`)\n* `su user1`, then run `licensed_reader_user1` as `user1`\n\nOnly one of these actually lets your override take effect. Work out why for your report, and get the program to reveal `/root/protected_task7.txt`.\n\n**Flag:** the contents of `/root/protected_task7.txt`.",
+      "solution": "```\nseed@seed:~/lab/task7$ cat > evil.c << 'EOF'\nint check_license(void) { return 1; }\nEOF\ngcc -fPIC -shared -o evil.so evil.c\nsu user1\n$ LD_PRELOAD=/home/seed/lab/task7/evil.so /home/seed/lab/task7/licensed_reader_user1\n```\nWhenever a process's real and effective user IDs differ (a genuine Set-UID privilege change, as with `licensed_reader_root` run by `seed`, or `licensed_reader_user1` run by `seed`), the dynamic linker enters secure-execution mode and silently drops `LD_PRELOAD`/`LD_LIBRARY_PATH` -- otherwise any user could hijack a privileged program's libc calls. When `user1` runs `licensed_reader_user1`, however, the real and effective UID are the *same* (`user1`): no privilege boundary is actually being crossed, so the linker has no reason to be defensive, and `LD_PRELOAD` works normally. The lesson: the danger with `LD_PRELOAD` and Set-UID isn't really about the owner being root specifically -- it's about whether running the binary changes your effective privileges at all.",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "My shared library doesn't seem to load at all",
+          "content": "Double check the path you give `LD_PRELOAD` is absolute (or correctly relative to your current directory), and that the library actually exports `check_license` (`nm -D evil.so | grep check_license`).",
+          "hint_penalty": 0.5,
+          "order": 0
+        },
+        {
+          "title": "None of the three scenarios seem to work",
+          "content": "Re-read each one carefully: which user is the real UID, which is the effective UID, in each case? Two of the three involve a genuine privilege change; one does not.",
+          "hint_penalty": 1,
+          "order": 1
+        },
+        {
+          "title": "I still can't tell which one is the working case",
+          "content": "The working case is the one where the account invoking the program is the SAME account that owns the Set-UID binary -- `su user1` first, then run `licensed_reader_user1`.",
+          "hint_penalty": 2,
+          "order": 2
+        }
+      ],
+      "incorrect_answer_limit": 15,
+      "attachments": [],
+      "max_score": 4,
+      "variant_answers": true,
+      "reference_solution": [],
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    },
+    {
+      "title": "Task 8 - Invoking External Programs: system() vs execve()",
+      "level_type": "TRAINING_LEVEL",
+      "order": 9,
+      "estimated_duration": 15,
+      "minimal_possible_solve_time": null,
+      "answer": null,
+      "answer_variable_name": "secret_t8",
+      "content": "Vince wrote `~/lab/task8/task8_safe_reader.c` so that Bob can read any file on the system (it runs as root) without being able to modify anything -- the program itself never writes to disk, so Vince is confident it's safe.\n\n```\ngcc -o safe_reader task8_safe_reader.c\nsudo /usr/local/sbin/make_setuid_root root $(pwd)/safe_reader\n./safe_reader somefile.txt\n```\n\nIs Vince right? The program builds a command string and hands it to `system()`. Can the *filename argument itself* be used to make the shell run more than one command? Use that to read `/root/protected_task8.txt`.\n\n**Flag:** the contents of `/root/protected_task8.txt`.",
+      "solution": "```\nseed@seed:~/lab/task8$ ./safe_reader \"nonexistent; cat /root/protected_task8.txt\"\n```\nThe program builds the string `\"/bin/cat \" + argv[1]` and passes it to `system()`, which runs it as `/bin/sh -c \"<string>\"`. The shell interprets `;` (and `&&`, `|`, backticks, `$()`, etc.) as command separators/substitutions, so anything the attacker puts in `argv[1]` is parsed by the shell, not treated as a literal filename. `system()` is dangerous in a privileged program for this reason even when the program itself never calls `write()`/`open(O_WRONLY)` -- the real attack surface is the shell it invokes.",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "What's the actual bug?",
+          "content": "The program concatenates your argument straight into a shell command string before calling `system()`. Think about shell metacharacters, not about the program's own C code.",
+          "hint_penalty": 1,
+          "order": 0
+        },
+        {
+          "title": "I need a concrete payload",
+          "content": "Try something like: `./safe_reader \"x; cat /root/protected_task8.txt\"` -- the shell runs both commands.",
+          "hint_penalty": 2,
+          "order": 1
+        }
+      ],
+      "incorrect_answer_limit": 15,
+      "attachments": [],
+      "max_score": 3,
+      "variant_answers": true,
+      "reference_solution": [],
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    },
+    {
+      "title": "Task 9 - Capability Leaking",
+      "level_type": "TRAINING_LEVEL",
+      "order": 10,
+      "estimated_duration": 10,
+      "minimal_possible_solve_time": null,
+      "answer": null,
+      "answer_variable_name": "secret_t9",
+      "content": "`/var/lib/task9/protected.txt` is owned by root, mode `0644`: anyone can read it, but only root can write it.\n\n`~/lab/task9/task9_capleak.c` reads a secret from `/root/.task9_secret` (root-owned, mode `0600` -- try `cat` on it yourself first and see it fail) while still running as root, calls `setuid(getuid())` to permanently drop its root privilege, then `fork()`s. The child -- supposedly unprivileged now -- still has the file descriptor that was opened before the privilege drop, and still has the secret value that was only readable while the program was root.\n\n```\ngcc -o capleak task9_capleak.c\nsudo /usr/local/sbin/make_setuid_root root $(pwd)/capleak\n./capleak\ncat /var/lib/task9/protected.txt\n```\n\n**Flag:** the line that gets appended to the file after you run `capleak`.",
+      "solution": "```\nseed@seed:~/lab/task9$ ./capleak\nseed@seed:~/lab/task9$ cat /var/lib/task9/protected.txt\n```\n`setuid()` changes the process's *user ID*, but it has no effect on file descriptors (or data already read) from before the call -- those remain valid exactly as they were when they were opened/read, regardless of the process's current (now-dropped) privilege. This is \"capability leaking\": the capability (an open, writable fd to a root-only file, and the root-only secret value itself) survives the privilege that originally justified it. A Set-UID program that opens sensitive files and only later drops privilege must also close or otherwise sanitize those descriptors, or any code that runs afterward -- including code an attacker manages to inject -- inherits root's access to them.",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "Where do I look for the flag?",
+          "content": "Just `cat /var/lib/task9/protected.txt` after running `capleak` once -- the new line appended at the bottom is the flag.",
+          "hint_penalty": 0.5,
+          "order": 0
+        }
+      ],
+      "incorrect_answer_limit": 15,
+      "attachments": [],
+      "max_score": 1,
+      "variant_answers": true,
+      "reference_solution": [],
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    }
+  ],
+  "estimated_duration": 110,
+  "variant_sandboxes": false
+}

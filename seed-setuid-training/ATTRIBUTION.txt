@@ -1,0 +1,24 @@
+This training is a derivative, hands-on CTF adaptation of:
+
+  SEED Labs -- Environment Variable and Set-UID Program Lab
+  Copyright (c) 2006-2016 Wenliang Du. All rights reserved.
+  Free to use for non-commercial educational purposes.
+  https://seedsecuritylabs.org / https://www.handsonsecurity.net
+
+The lab's learning objectives, task structure and ordering, and the
+overall pedagogical narrative (environment variable propagation through
+fork/execve/system, Set-UID programs, PATH hijacking, LD_PRELOAD,
+system() vs execve(), and capability leaking) are drawn from the
+original SEED lab handout. All C source code, the Ansible provisioning,
+the per-sandbox flag/variable design, the training.json level text, and
+the topology/sandbox definition in this repository are original work
+written for this CyberRangeCZ Platform training and are NOT verbatim
+copies of SEED's own materials.
+
+This adaptation is for non-commercial educational use only, consistent
+with the license of the original SEED lab.
+
+The repository layout (topology.yml / training.json / provisioning/)
+follows the conventions of CyberRangeCZ Platform sandbox and training
+definitions, as used in e.g.:
+  https://github.com/cyberrangecz/library-junior-hacker
