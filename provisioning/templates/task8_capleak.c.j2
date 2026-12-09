@@ -1,15 +1,15 @@
-/* Task 9 -- Capability Leaking
+/* Task 8 -- Capability Leaking
  *
- * /var/lib/task9/protected.txt is owned by root, mode 0644: anyone can
+ * /var/lib/task8/protected.txt is owned by root, mode 0644: anyone can
  * read it, but only root can write it. This program opens that file
  * while it is still running as root, then permanently drops its root
  * privilege with setuid(getuid()), then forks. The child process -- now
  * supposedly unprivileged -- still writes into the file using the file
  * descriptor it inherited from before the privilege drop.
  *
- * The line it writes comes from /root/.task9_secret, a file owned by
+ * The line it writes comes from /root/.task8_secret, a file owned by
  * root, mode 0600 -- your own account cannot read it directly (try
- * `cat /root/.task9_secret` yourself first and see it fail). This
+ * `cat /root/.task8_secret` yourself first and see it fail). This
  * program can only read it in the brief window where it is still
  * running as root, before it drops privilege. That is deliberate: you
  * are not meant to be able to find this task's flag by just reading
@@ -18,11 +18,11 @@
  *
  * Compile and make it Set-UID root:
  *
- *   gcc -o capleak task9_capleak.c
+ *   gcc -o capleak task8_capleak.c
  *   sudo /usr/local/sbin/make_setuid_root root $(pwd)/capleak
  *
  * Run it as yourself (a normal, unprivileged user) and then read
- * /var/lib/task9/protected.txt. Explain in your report why an
+ * /var/lib/task8/protected.txt. Explain in your report why an
  * unprivileged process was able to write to a root-owned, read-only
  * (for non-root) file. The line that appears in the file after you run
  * this program is this task's flag.
@@ -35,20 +35,20 @@
 #include <string.h>
 
 int main(void) {
-    int fd = open("/var/lib/task9/protected.txt", O_RDWR | O_APPEND);
+    int fd = open("/var/lib/task8/protected.txt", O_RDWR | O_APPEND);
     if (fd == -1) {
-        printf("Cannot open /var/lib/task9/protected.txt\n");
+        printf("Cannot open /var/lib/task8/protected.txt\n");
         exit(0);
     }
 
     /* Read the secret HERE, while we are still running with root's
      * effective privilege (this process is Set-UID root). An
      * unprivileged copy of this same binary, or a plain read of this
-     * source file, cannot get this value -- /root/.task9_secret is
+     * source file, cannot get this value -- /root/.task8_secret is
      * mode 0600, root-owned. */
     char secret[256];
     secret[0] = '\0';
-    FILE *sf = fopen("/root/.task9_secret", "r");
+    FILE *sf = fopen("/root/.task8_secret", "r");
     if (sf != NULL) {
         if (fgets(secret, sizeof(secret), sf) == NULL) {
             secret[0] = '\0';

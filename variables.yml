@@ -38,12 +38,4 @@ secret_t7:
 
 secret_t8:
   type: password
-  length: 12
-
-secret_t9:
-  type: password
   length: 14
-
-labuser_password:
-  type: password
-  length: 12

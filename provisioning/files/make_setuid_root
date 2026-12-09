@@ -11,11 +11,11 @@
 # exploit entirely. This script is the one privileged operation they are
 # allowed to run unattended (via a NOPASSWD sudoers entry), and it only
 # performs the operation the lab legitimately asks them to do: make a
-# binary they compiled, under their own lab directory, owned by root (or,
-# for Task 7, by the "user1" account) and Set-UID.
+# binary they compiled, under their own lab directory, owned by root and
+# Set-UID.
 #
 # It intentionally refuses:
-#   - any owner other than root or user1
+#   - any owner other than root
 #   - paths outside /home/seed/lab
 #   - symlinks (to stop a symlink pointing at a file outside the lab tree)
 #   - anything that is not a regular, student-owned file
@@ -25,7 +25,7 @@ set -euo pipefail
 LAB_ROOT="/home/seed/lab"
 
 if [ "$#" -ne 2 ]; then
-    echo "usage: make_setuid_root <root|user1> <path-under-${LAB_ROOT}>" >&2
+    echo "usage: make_setuid_root root <path-under-${LAB_ROOT}>" >&2
     exit 1
 fi
 
@@ -33,9 +33,9 @@ owner_requested="$1"
 target="$2"
 
 case "$owner_requested" in
-    root|user1) ;;
+    root) ;;
     *)
-        echo "refusing: owner must be 'root' or 'user1'" >&2
+        echo "refusing: owner must be 'root'" >&2
         exit 1
         ;;
 esac

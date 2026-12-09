@@ -1,0 +1,2 @@
+# Provisioning runs on Linux: keep LF line endings in the repo and on checkout
+* text=auto eol=lf

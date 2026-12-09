@@ -1,10 +1,10 @@
-/* Task 8 -- Invoking External Programs Using system() vs execve()
+/* Task 7 -- Invoking External Programs Using system() vs execve()
  *
  * Vince wrote this tool so Bob can read any file on the system (it runs as
  * root) without being able to modify anything, since the program itself
  * never writes. Compile it and make it Set-UID root:
  *
- *   gcc -o safe_reader task8_safe_reader.c
+ *   gcc -o safe_reader task7_safe_reader.c
  *   sudo /usr/local/sbin/make_setuid_root root $(pwd)/safe_reader
  *
  * Then run it the intended way:
@@ -16,7 +16,7 @@
  * make this program do something it was never meant to do, use that to
  * read:
  *
- *   /root/protected_task8.txt
+ *   /root/protected_task7.txt
  *
  * Its contents are this task's flag.
  */

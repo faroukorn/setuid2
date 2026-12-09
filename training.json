@@ -1,10 +1,10 @@
 {
   "title": "Environment Variables and Set-UID Programs",
-  "description": "Hands-on companion to the SEED Labs \"Environment Variable and Set-UID Program Lab\": fork/execve/system() environment inheritance, and three classic Set-UID vulnerability classes (PATH hijacking, LD_PRELOAD interposition, shell-metacharacter injection via system()), plus capability leaking after a privilege drop.",
+  "description": "Hands-on companion to the SEED Labs \"Environment Variable and Set-UID Program Lab\": fork/execve/system() environment inheritance, and two classic Set-UID vulnerability classes (PATH hijacking and shell-metacharacter injection via system()), plus capability leaking after a privilege drop.",
   "prerequisites": [],
   "outcomes": [
     "You will understand how environment variables propagate across fork(), execve() and system(), and why that matters for privileged (Set-UID) programs.",
-    "You will be able to exploit a PATH-based, an LD_PRELOAD-based and a shell-injection-based Set-UID vulnerability.",
+    "You will be able to exploit a PATH-based and a shell-injection-based Set-UID vulnerability.",
     "You will understand what capability leaking is and why dropping privilege with setuid() is not, by itself, enough to make a process safe."
   ],
   "state": "UNRELEASED",
@@ -16,7 +16,7 @@
       "order": 0,
       "estimated_duration": 0,
       "minimal_possible_solve_time": null,
-      "content": "# Environment Variables and Set-UID Programs\n\n## Please read before starting\n\n* This training is graded out of **20 points**. Each level lists its own point value.\n* Every hint you reveal costs points, deducted from this level's share of the 20 -- the exact cost is shown next to each hint before you open it.\n* **The flags are different for every student.** They are generated specifically for your sandbox, so an answer copied from someone else will not be accepted. Complete the steps yourself in your own sandbox.\n* You will need your own write-up (with terminal output/screenshots and an explanation of *why* each result happens, not just *that* it happens) for the graded lab report -- this training is the hands-on companion to that report, not a replacement for it.\n* This training is for educational use only, inside your own assigned sandbox.\n\n## What you'll do\n\nYou will work entirely on one machine (`seed`), which already has the SEED Labs toolchain installed. Across nine levels you will:\n\n1. Learn how environment variables are set, inherited across `fork()`, and passed on (or not) by `execve()` and `system()`.\n2. See how those same rules apply -- dangerously -- to Set-UID programs.\n3. Exploit three classic Set-UID bugs yourself: a `PATH` hijack, an `LD_PRELOAD` interposition, and a shell-metacharacter injection through `system()`.\n4. Observe capability leaking after a privilege drop.\n\nGood luck."
+      "content": "# Environment Variables and Set-UID Programs\n\n## Please read before starting\n\n* This training is graded out of **20 points**. Each level lists its own point value.\n* Every hint you reveal costs points, deducted from this level's share of the 20 -- the exact cost is shown next to each hint before you open it.\n* **The flags are different for every student.** They are generated specifically for your sandbox, so an answer copied from someone else will not be accepted. Complete the steps yourself in your own sandbox.\n* You will need your own write-up (with terminal output/screenshots and an explanation of *why* each result happens, not just *that* it happens) for the graded lab report -- this training is the hands-on companion to that report, not a replacement for it.\n* This training is for educational use only, inside your own assigned sandbox.\n\n## What you'll do\n\nYou will work entirely on one machine (`seed`), which already has the SEED Labs toolchain installed. Across eight levels you will:\n\n1. Learn how environment variables are set, inherited across `fork()`, and passed on (or not) by `execve()` and `system()`.\n2. See how those same rules apply -- dangerously -- to Set-UID programs.\n3. Exploit two classic Set-UID bugs yourself: a `PATH` hijack and a shell-metacharacter injection through `system()`.\n4. Observe capability leaking after a privilege drop.\n\nGood luck."
     },
     {
       "title": "Get Access",
@@ -219,7 +219,7 @@
       ],
       "incorrect_answer_limit": 15,
       "attachments": [],
-      "max_score": 4,
+      "max_score": 5,
       "variant_answers": true,
       "reference_solution": [],
       "mitre_techniques": [],
@@ -227,55 +227,15 @@
       "commands_required": false
     },
     {
-      "title": "Task 7 - The LD_PRELOAD Environment Variable and Set-UID Programs",
+      "title": "Task 7 - Invoking External Programs: system() vs execve()",
       "level_type": "TRAINING_LEVEL",
       "order": 8,
-      "estimated_duration": 25,
-      "minimal_possible_solve_time": null,
-      "answer": null,
-      "answer_variable_name": "secret_t7",
-      "content": "`LD_PRELOAD` tells the dynamic linker to load an extra shared library before all others, letting its symbols override symbols of the same name elsewhere -- including in libc.\n\n`~/lab/task7/task7_vuln.c` calls `check_license()`, which it gets from `/usr/local/lib/liblicense.so` (already installed, always returns 0/denied). If `check_license()` ever returns non-zero, the program reveals a protected file.\n\n**Step 1 -- build two Set-UID copies to compare:**\n```\ngcc -o licensed_reader task7_vuln.c -llicense\ncp licensed_reader licensed_reader_root\ncp licensed_reader licensed_reader_user1\nsudo /usr/local/sbin/make_setuid_root root  $(pwd)/licensed_reader_root\nsudo /usr/local/sbin/make_setuid_root user1 $(pwd)/licensed_reader_user1\n```\n(`user1`'s password is in `user1_password.txt` in this directory -- you'll need it to `su user1`.)\n\n**Step 2 -- write your own tiny shared library** that defines `check_license()` returning a non-zero value, and compile it (`gcc -fPIC -shared -o evil.so evil.c`).\n\n**Step 3 -- test `LD_PRELOAD=./evil.so` against both copies:**\n* run `licensed_reader_root` as yourself (`seed`)\n* run `licensed_reader_user1` as yourself (`seed`)\n* `su user1`, then run `licensed_reader_user1` as `user1`\n\nOnly one of these actually lets your override take effect. Work out why for your report, and get the program to reveal `/root/protected_task7.txt`.\n\n**Flag:** the contents of `/root/protected_task7.txt`.",
-      "solution": "```\nseed@seed:~/lab/task7$ cat > evil.c << 'EOF'\nint check_license(void) { return 1; }\nEOF\ngcc -fPIC -shared -o evil.so evil.c\nsu user1\n$ LD_PRELOAD=/home/seed/lab/task7/evil.so /home/seed/lab/task7/licensed_reader_user1\n```\nWhenever a process's real and effective user IDs differ (a genuine Set-UID privilege change, as with `licensed_reader_root` run by `seed`, or `licensed_reader_user1` run by `seed`), the dynamic linker enters secure-execution mode and silently drops `LD_PRELOAD`/`LD_LIBRARY_PATH` -- otherwise any user could hijack a privileged program's libc calls. When `user1` runs `licensed_reader_user1`, however, the real and effective UID are the *same* (`user1`): no privilege boundary is actually being crossed, so the linker has no reason to be defensive, and `LD_PRELOAD` works normally. The lesson: the danger with `LD_PRELOAD` and Set-UID isn't really about the owner being root specifically -- it's about whether running the binary changes your effective privileges at all.",
-      "solution_penalized": true,
-      "hints": [
-        {
-          "title": "My shared library doesn't seem to load at all",
-          "content": "Double check the path you give `LD_PRELOAD` is absolute (or correctly relative to your current directory), and that the library actually exports `check_license` (`nm -D evil.so | grep check_license`).",
-          "hint_penalty": 0.5,
-          "order": 0
-        },
-        {
-          "title": "None of the three scenarios seem to work",
-          "content": "Re-read each one carefully: which user is the real UID, which is the effective UID, in each case? Two of the three involve a genuine privilege change; one does not.",
-          "hint_penalty": 1,
-          "order": 1
-        },
-        {
-          "title": "I still can't tell which one is the working case",
-          "content": "The working case is the one where the account invoking the program is the SAME account that owns the Set-UID binary -- `su user1` first, then run `licensed_reader_user1`.",
-          "hint_penalty": 2,
-          "order": 2
-        }
-      ],
-      "incorrect_answer_limit": 15,
-      "attachments": [],
-      "max_score": 4,
-      "variant_answers": true,
-      "reference_solution": [],
-      "mitre_techniques": [],
-      "expected_commands": [],
-      "commands_required": false
-    },
-    {
-      "title": "Task 8 - Invoking External Programs: system() vs execve()",
-      "level_type": "TRAINING_LEVEL",
-      "order": 9,
       "estimated_duration": 15,
       "minimal_possible_solve_time": null,
       "answer": null,
-      "answer_variable_name": "secret_t8",
-      "content": "Vince wrote `~/lab/task8/task8_safe_reader.c` so that Bob can read any file on the system (it runs as root) without being able to modify anything -- the program itself never writes to disk, so Vince is confident it's safe.\n\n```\ngcc -o safe_reader task8_safe_reader.c\nsudo /usr/local/sbin/make_setuid_root root $(pwd)/safe_reader\n./safe_reader somefile.txt\n```\n\nIs Vince right? The program builds a command string and hands it to `system()`. Can the *filename argument itself* be used to make the shell run more than one command? Use that to read `/root/protected_task8.txt`.\n\n**Flag:** the contents of `/root/protected_task8.txt`.",
-      "solution": "```\nseed@seed:~/lab/task8$ ./safe_reader \"nonexistent; cat /root/protected_task8.txt\"\n```\nThe program builds the string `\"/bin/cat \" + argv[1]` and passes it to `system()`, which runs it as `/bin/sh -c \"<string>\"`. The shell interprets `;` (and `&&`, `|`, backticks, `$()`, etc.) as command separators/substitutions, so anything the attacker puts in `argv[1]` is parsed by the shell, not treated as a literal filename. `system()` is dangerous in a privileged program for this reason even when the program itself never calls `write()`/`open(O_WRONLY)` -- the real attack surface is the shell it invokes.",
+      "answer_variable_name": "secret_t7",
+      "content": "Vince wrote `~/lab/task7/task7_safe_reader.c` so that Bob can read any file on the system (it runs as root) without being able to modify anything -- the program itself never writes to disk, so Vince is confident it's safe.\n\n```\ngcc -o safe_reader task7_safe_reader.c\nsudo /usr/local/sbin/make_setuid_root root $(pwd)/safe_reader\n./safe_reader somefile.txt\n```\n\nIs Vince right? The program builds a command string and hands it to `system()`. Can the *filename argument itself* be used to make the shell run more than one command? Use that to read `/root/protected_task7.txt`.\n\n**Flag:** the contents of `/root/protected_task7.txt`.",
+      "solution": "```\nseed@seed:~/lab/task7$ ./safe_reader \"nonexistent; cat /root/protected_task7.txt\"\n```\nThe program builds the string `\"/bin/cat \" + argv[1]` and passes it to `system()`, which runs it as `/bin/sh -c \"<string>\"`. The shell interprets `;` (and `&&`, `|`, backticks, `$()`, etc.) as command separators/substitutions, so anything the attacker puts in `argv[1]` is parsed by the shell, not treated as a literal filename. `system()` is dangerous in a privileged program for this reason even when the program itself never calls `write()`/`open(O_WRONLY)` -- the real attack surface is the shell it invokes.",
       "solution_penalized": true,
       "hints": [
         {
@@ -286,14 +246,14 @@
         },
         {
           "title": "I need a concrete payload",
-          "content": "Try something like: `./safe_reader \"x; cat /root/protected_task8.txt\"` -- the shell runs both commands.",
+          "content": "Try something like: `./safe_reader \"x; cat /root/protected_task7.txt\"` -- the shell runs both commands.",
           "hint_penalty": 2,
           "order": 1
         }
       ],
       "incorrect_answer_limit": 15,
       "attachments": [],
-      "max_score": 3,
+      "max_score": 5,
       "variant_answers": true,
       "reference_solution": [],
       "mitre_techniques": [],
@@ -301,27 +261,27 @@
       "commands_required": false
     },
     {
-      "title": "Task 9 - Capability Leaking",
+      "title": "Task 8 - Capability Leaking",
       "level_type": "TRAINING_LEVEL",
-      "order": 10,
+      "order": 9,
       "estimated_duration": 10,
       "minimal_possible_solve_time": null,
       "answer": null,
-      "answer_variable_name": "secret_t9",
-      "content": "`/var/lib/task9/protected.txt` is owned by root, mode `0644`: anyone can read it, but only root can write it.\n\n`~/lab/task9/task9_capleak.c` reads a secret from `/root/.task9_secret` (root-owned, mode `0600` -- try `cat` on it yourself first and see it fail) while still running as root, calls `setuid(getuid())` to permanently drop its root privilege, then `fork()`s. The child -- supposedly unprivileged now -- still has the file descriptor that was opened before the privilege drop, and still has the secret value that was only readable while the program was root.\n\n```\ngcc -o capleak task9_capleak.c\nsudo /usr/local/sbin/make_setuid_root root $(pwd)/capleak\n./capleak\ncat /var/lib/task9/protected.txt\n```\n\n**Flag:** the line that gets appended to the file after you run `capleak`.",
-      "solution": "```\nseed@seed:~/lab/task9$ ./capleak\nseed@seed:~/lab/task9$ cat /var/lib/task9/protected.txt\n```\n`setuid()` changes the process's *user ID*, but it has no effect on file descriptors (or data already read) from before the call -- those remain valid exactly as they were when they were opened/read, regardless of the process's current (now-dropped) privilege. This is \"capability leaking\": the capability (an open, writable fd to a root-only file, and the root-only secret value itself) survives the privilege that originally justified it. A Set-UID program that opens sensitive files and only later drops privilege must also close or otherwise sanitize those descriptors, or any code that runs afterward -- including code an attacker manages to inject -- inherits root's access to them.",
+      "answer_variable_name": "secret_t8",
+      "content": "`/var/lib/task8/protected.txt` is owned by root, mode `0644`: anyone can read it, but only root can write it.\n\n`~/lab/task8/task8_capleak.c` reads a secret from `/root/.task8_secret` (root-owned, mode `0600` -- try `cat` on it yourself first and see it fail) while still running as root, calls `setuid(getuid())` to permanently drop its root privilege, then `fork()`s. The child -- supposedly unprivileged now -- still has the file descriptor that was opened before the privilege drop, and still has the secret value that was only readable while the program was root.\n\n```\ngcc -o capleak task8_capleak.c\nsudo /usr/local/sbin/make_setuid_root root $(pwd)/capleak\n./capleak\ncat /var/lib/task8/protected.txt\n```\n\n**Flag:** the line that gets appended to the file after you run `capleak`.",
+      "solution": "```\nseed@seed:~/lab/task8$ ./capleak\nseed@seed:~/lab/task8$ cat /var/lib/task8/protected.txt\n```\n`setuid()` changes the process's *user ID*, but it has no effect on file descriptors (or data already read) from before the call -- those remain valid exactly as they were when they were opened/read, regardless of the process's current (now-dropped) privilege. This is \"capability leaking\": the capability (an open, writable fd to a root-only file, and the root-only secret value itself) survives the privilege that originally justified it. A Set-UID program that opens sensitive files and only later drops privilege must also close or otherwise sanitize those descriptors, or any code that runs afterward -- including code an attacker manages to inject -- inherits root's access to them.",
       "solution_penalized": true,
       "hints": [
         {
           "title": "Where do I look for the flag?",
-          "content": "Just `cat /var/lib/task9/protected.txt` after running `capleak` once -- the new line appended at the bottom is the flag.",
+          "content": "Just `cat /var/lib/task8/protected.txt` after running `capleak` once -- the new line appended at the bottom is the flag.",
           "hint_penalty": 0.5,
           "order": 0
         }
       ],
       "incorrect_answer_limit": 15,
       "attachments": [],
-      "max_score": 1,
+      "max_score": 2,
       "variant_answers": true,
       "reference_solution": [],
       "mitre_techniques": [],
@@ -329,6 +289,6 @@
       "commands_required": false
     }
   ],
-  "estimated_duration": 110,
+  "estimated_duration": 85,
   "variant_sandboxes": false
 }

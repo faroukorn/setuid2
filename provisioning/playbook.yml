@@ -27,13 +27,6 @@
         state: present
         update_cache: true
 
-    - name: Create unprivileged "user1" account (used only in Task 7)
-      user:
-        name: user1
-        password: "{{ labuser_password | password_hash('sha512') }}"
-        shell: /bin/bash
-        create_home: true
-
     - name: Create per-task lab directories owned by seed
       file:
         path: "{{ lab_root }}/{{ item }}"
@@ -50,7 +43,6 @@
         - task6
         - task7
         - task8
-        - task9
 
     # ---- Task 1: preset environment variables -------------------------
     - name: Deploy preset environment variables (Tasks 1-5)
@@ -111,40 +103,11 @@
         group: root
         mode: "0600"
 
-    # ---- Task 7: LD_PRELOAD vulnerable program + stub license lib -----
-    - name: Deploy benign stub license library source
-      copy:
-        src: task7_liblicense.c
-        dest: /tmp/task7_liblicense.c
-        owner: root
-        group: root
-        mode: "0644"
-
-    - name: Build and install the stub license shared library
-      command: >
-        gcc -fPIC -shared -o /usr/local/lib/liblicense.so /tmp/task7_liblicense.c
-      args:
-        creates: /usr/local/lib/liblicense.so
-
-    - name: Also provide the static header declaration for convenience
-      copy:
-        content: |
-          #ifndef LICENSE_H
-          #define LICENSE_H
-          extern int check_license(void);
-          #endif
-        dest: /usr/local/include/license.h
-        owner: root
-        group: root
-        mode: "0644"
-
-    - name: Refresh the dynamic linker cache
-      command: ldconfig
-
-    - name: Deploy Task 7 source (LD_PRELOAD target program)
+    # ---- Task 7: Bob/Vince system() vs execve() scenario --------------
+    - name: Deploy Task 7 source (shell-injectable Set-UID reader)
       template:
-        src: task7_vuln.c.j2
-        dest: "{{ lab_root }}/task7/task7_vuln.c"
+        src: task7_safe_reader.c.j2
+        dest: "{{ lab_root }}/task7/task7_safe_reader.c"
         owner: seed
         group: seed
         mode: "0644"
@@ -157,43 +120,18 @@
         group: root
         mode: "0600"
 
-    - name: Record user1's password for students to use in Task 7
+    # ---- Task 8: capability leaking ------------------------------------
+    - name: Deploy Task 8 source (capability leaking)
       template:
-        src: user1_password.txt.j2
-        dest: "{{ lab_root }}/task7/user1_password.txt"
+        src: task8_capleak.c.j2
+        dest: "{{ lab_root }}/task8/task8_capleak.c"
         owner: seed
         group: seed
         mode: "0644"
 
-    # ---- Task 8: Bob/Vince system() vs execve() scenario --------------
-    - name: Deploy Task 8 source (shell-injectable Set-UID reader)
-      template:
-        src: task8_safe_reader.c.j2
-        dest: "{{ lab_root }}/task8/task8_safe_reader.c"
-        owner: seed
-        group: seed
-        mode: "0644"
-
-    - name: Deploy Task 8 protected flag file
-      template:
-        src: protected_task8.txt.j2
-        dest: /root/protected_task8.txt
-        owner: root
-        group: root
-        mode: "0600"
-
-    # ---- Task 9: capability leaking ------------------------------------
-    - name: Deploy Task 9 source (capability leaking)
-      template:
-        src: task9_capleak.c.j2
-        dest: "{{ lab_root }}/task9/task9_capleak.c"
-        owner: seed
-        group: seed
-        mode: "0644"
-
-    - name: Create /var/lib/task9 directory
+    - name: Create /var/lib/task8 directory
       file:
-        path: /var/lib/task9
+        path: /var/lib/task8
         state: directory
         owner: root
         group: root
@@ -201,17 +139,17 @@
 
     - name: Seed the world-readable, root-writable-only protected file
       copy:
-        src: task9_protected_seed.txt
-        dest: /var/lib/task9/protected.txt
+        src: task8_protected_seed.txt
+        dest: /var/lib/task8/protected.txt
         owner: root
         group: root
         mode: "0644"
         force: false # don't overwrite if a student run already appended to it
 
-    - name: Deploy Task 9's root-only secret (read only while still root)
+    - name: Deploy Task 8's root-only secret (read only while still root)
       template:
-        src: task9_secret.txt.j2
-        dest: /root/.task9_secret
+        src: task8_secret.txt.j2
+        dest: /root/.task8_secret
         owner: root
         group: root
         mode: "0600"

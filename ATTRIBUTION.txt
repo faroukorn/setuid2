@@ -7,7 +7,7 @@ This training is a derivative, hands-on CTF adaptation of:
 
 The lab's learning objectives, task structure and ordering, and the
 overall pedagogical narrative (environment variable propagation through
-fork/execve/system, Set-UID programs, PATH hijacking, LD_PRELOAD,
+fork/execve/system, Set-UID programs, PATH hijacking,
 system() vs execve(), and capability leaking) are drawn from the
 original SEED lab handout. All C source code, the Ansible provisioning,
 the per-sandbox flag/variable design, the training.json level text, and
